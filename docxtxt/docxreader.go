@@ -129,7 +129,8 @@ func hasP(data string) bool {
 // listP for w:p tag value
 func (d *docx) listP(data string) {
 	var result []string
-	re := regexp.MustCompile(`(?U)<w:p[^>]*(.*)</w:p>`)
+	// Support the latest DOCX (OOXML) format.
+	re := regexp.MustCompile(`(?s)<w:p\b[^>]*>(.*?)</w:p>`)
 	for _, match := range re.FindAllStringSubmatch(data, -1) {
 		result = append(result, match[1])
 	}
