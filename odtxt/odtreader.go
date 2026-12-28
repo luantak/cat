@@ -7,6 +7,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"io/ioutil"
+	"strings"
 )
 
 // odt zip struct
@@ -25,7 +26,34 @@ type body struct {
 	Text []text `xml:"text"`
 }
 type text struct {
-	P []string `xml:"p"`
+	P []paragraph `xml:"p"`
+}
+
+type paragraph string
+
+// UnmarshalXML keeps plain text and nested spans in document order.
+func (p *paragraph) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	var text strings.Builder
+	for depth := 1; depth > 0; {
+		token, err := d.Token()
+		if err != nil {
+			return err
+		}
+		switch t := token.(type) {
+		case xml.CharData:
+			text.Write(t)
+		case xml.StartElement:
+			if t.Name.Local == "span" {
+				depth++
+			} else if err := d.Skip(); err != nil {
+				return err
+			}
+		case xml.EndElement:
+			depth--
+		}
+	}
+	*p = paragraph(text.String())
+	return nil
 }
 
 // ToStr converts a .odt document file to string
@@ -105,14 +133,12 @@ func (d *odt) listP(data []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var result string
+	var result strings.Builder
 	for _, text := range v.Body.Text {
-		for _, P := range text.P {
-			for _, item := range P {
-				result += string(item)
-			}
-			result += "\n"
+		for _, p := range text.P {
+			result.WriteString(string(p))
+			result.WriteByte('\n')
 		}
 	}
-	return result, nil
+	return result.String(), nil
 }
